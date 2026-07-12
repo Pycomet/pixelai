@@ -1,11 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -18,14 +18,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { registerWithPassword, signInWithGithub, signInWithGoogle } from "@/lib/firebase/auth-client";
+import { registerSchema, type RegisterValues as RegisterValuesType } from "@/lib/auth/schemas";
+import { safeNextPath } from "@/lib/auth/safe-next";
 
-const registerSchema = z.object({
-  displayName: z.string().min(2, "Name must be at least 2 characters"),
-  email: z.string().email("Enter a valid email address"),
-  password: z.string().min(8, "Password must be at least 8 characters"),
-});
-
-type RegisterValues = z.infer<typeof registerSchema>;
+type RegisterValues = RegisterValuesType;
 
 function errorMessage(err: unknown) {
   return err instanceof Error ? err.message : "Something went wrong. Please try again.";
@@ -35,6 +31,7 @@ export function RegisterForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = searchParams.get("next");
+  const [socialPending, setSocialPending] = useState<"google" | "github" | null>(null);
 
   const {
     register,
@@ -45,18 +42,21 @@ export function RegisterForm() {
   const onSubmit = async (values: RegisterValues) => {
     try {
       await registerWithPassword(values.displayName, values.email, values.password);
-      router.push(next ?? "/dashboard");
+      router.push(safeNextPath(next));
     } catch (err) {
       toast.error(errorMessage(err));
     }
   };
 
-  const handleSocial = async (provider: () => Promise<unknown>) => {
+  const handleSocial = async (provider: "google" | "github", handler: () => Promise<unknown>) => {
     try {
-      await provider();
-      router.push(next ?? "/dashboard");
+      setSocialPending(provider);
+      await handler();
+      router.push(safeNextPath(next));
     } catch (err) {
       toast.error(errorMessage(err));
+    } finally {
+      setSocialPending(null);
     }
   };
 
@@ -118,16 +118,18 @@ export function RegisterForm() {
           <Button
             type="button"
             variant="outline"
-            onClick={() => handleSocial(signInWithGoogle)}
+            disabled={socialPending !== null || isSubmitting}
+            onClick={() => handleSocial("google", signInWithGoogle)}
           >
-            Continue with Google
+            {socialPending === "google" ? "Signing in…" : "Continue with Google"}
           </Button>
           <Button
             type="button"
             variant="outline"
-            onClick={() => handleSocial(signInWithGithub)}
+            disabled={socialPending !== null || isSubmitting}
+            onClick={() => handleSocial("github", signInWithGithub)}
           >
-            Continue with GitHub
+            {socialPending === "github" ? "Signing in…" : "Continue with GitHub"}
           </Button>
         </div>
       </CardContent>
