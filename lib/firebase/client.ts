@@ -2,27 +2,36 @@ import { getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import { getAuth, type Auth } from "firebase/auth";
 import { getFirestore, type Firestore } from "firebase/firestore";
 
-const REQUIRED_ENV_KEYS = [
-  "NEXT_PUBLIC_FIREBASE_API_KEY",
-  "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN",
-  "NEXT_PUBLIC_FIREBASE_PROJECT_ID",
-  "NEXT_PUBLIC_FIREBASE_APP_ID",
-] as const;
+// Next only statically inlines `process.env.NEXT_PUBLIC_*` when the member
+// expression is written out literally at the usage site — a dynamic lookup
+// like `process.env[key]` is invisible to its build-time replacement pass, so
+// in a production browser bundle every one of these would read as
+// `undefined` and initFirebaseApp() would always throw. Keeping the literal
+// expressions here (and reusing this exact object as the initializeApp()
+// config below) is what makes inlining work.
+const ENV_VALUES: Record<string, string | undefined> = {
+  NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+  NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  NEXT_PUBLIC_FIREBASE_PROJECT_ID: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  NEXT_PUBLIC_FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+};
 
 function initFirebaseApp(): FirebaseApp {
   // Guard against re-initializing on Fast Refresh / HMR.
   if (getApps().length) return getApps()[0];
 
-  const missing = REQUIRED_ENV_KEYS.filter((key) => !process.env[key]);
+  const missing = Object.entries(ENV_VALUES)
+    .filter(([, value]) => !value)
+    .map(([key]) => key);
   if (missing.length) {
     throw new Error(`Missing required Firebase env var(s): ${missing.join(", ")}`);
   }
 
   return initializeApp({
-    apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-    authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-    projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-    appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+    apiKey: ENV_VALUES.NEXT_PUBLIC_FIREBASE_API_KEY,
+    authDomain: ENV_VALUES.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+    projectId: ENV_VALUES.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    appId: ENV_VALUES.NEXT_PUBLIC_FIREBASE_APP_ID,
   });
 }
 
@@ -78,9 +87,14 @@ const isBrowser = typeof window !== "undefined";
 // too (no NEXT_PUBLIC_FIREBASE_* env vars are expected to be configured for
 // this mode — e.g. the Playwright smoke test). Paired with AuthGate's and
 // AuthProvider's dev bypass (components/auth/auth-gate.tsx,
-// contexts/auth-context.tsx). Never set this in production — see
-// .env.example.
-const DEV_BYPASS = isBrowser && process.env.NEXT_PUBLIC_AUTH_DEV_BYPASS === "1";
+// contexts/auth-context.tsx). Both `NODE_ENV` and
+// `NEXT_PUBLIC_AUTH_DEV_BYPASS` are inlined at build time by Next, so this
+// collapses to a compile-time `false` in production builds — never set this
+// in production regardless — see .env.example.
+const DEV_BYPASS =
+  isBrowser &&
+  process.env.NODE_ENV !== "production" &&
+  process.env.NEXT_PUBLIC_AUTH_DEV_BYPASS === "1";
 
 // Inert stand-in for `auth` used only in the dev bypass path. Only the
 // `currentUser` surface is touched by app code outside the (skipped)

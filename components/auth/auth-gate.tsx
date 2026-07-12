@@ -14,9 +14,12 @@ import { useAuth } from "@/contexts/auth-context";
 // Dev/e2e only: when set, AuthGate renders its children without waiting for
 // (or redirecting based on) Firebase auth state. Paired with the server-side
 // AUTH_DEV_BYPASS (see verify-request.ts) so the whole request can be smoke
-// tested without a signed-in Firebase user. Inlined at build time by Next —
-// never set this in production.
-const DEV_BYPASS = process.env.NEXT_PUBLIC_AUTH_DEV_BYPASS === "1";
+// tested without a signed-in Firebase user. Both `NODE_ENV` and
+// `NEXT_PUBLIC_AUTH_DEV_BYPASS` are inlined at build time by Next, so the
+// `NODE_ENV !== "production"` guard collapses to a compile-time `false` in
+// production builds — never set this in production regardless.
+const DEV_BYPASS =
+  process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_AUTH_DEV_BYPASS === "1";
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
