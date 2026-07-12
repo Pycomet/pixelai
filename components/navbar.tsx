@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { useAuth } from "@/contexts/auth-context";
 import { signOutUser } from "@/lib/firebase/auth-client";
 import { Button } from "@/components/ui/button";
@@ -24,8 +25,12 @@ export function Navbar() {
   }
 
   const handleSignOut = async () => {
-    await signOutUser();
-    router.push("/");
+    try {
+      await signOutUser();
+      router.push("/");
+    } catch {
+      toast.error("Sign out failed. Please try again.");
+    }
   };
 
   const getInitial = (name: string | null | undefined): string => {
