@@ -35,4 +35,13 @@ describe("safeNextPath", () => {
     expect(safeNextPath("evil.example")).toBe("/dashboard");
     expect(safeNextPath("../dashboard")).toBe("/dashboard");
   });
+
+  it("rejects control-character origin bypass attempts", () => {
+    // Tab character
+    expect(safeNextPath("/\t/evil.example")).toBe("/dashboard");
+    // Newline character
+    expect(safeNextPath("/\n/evil.example")).toBe("/dashboard");
+    // Carriage return character
+    expect(safeNextPath("/\r/evil.example")).toBe("/dashboard");
+  });
 });
