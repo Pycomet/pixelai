@@ -74,12 +74,33 @@ function createServerSentinel<T extends object>(name: string): T {
 //     throw a clear, complete error immediately.
 const isBrowser = typeof window !== "undefined";
 
-export const firebaseApp: FirebaseApp = isBrowser
+// Dev/e2e only: when set, skip real Firebase initialization in the browser
+// too (no NEXT_PUBLIC_FIREBASE_* env vars are expected to be configured for
+// this mode — e.g. the Playwright smoke test). Paired with AuthGate's and
+// AuthProvider's dev bypass (components/auth/auth-gate.tsx,
+// contexts/auth-context.tsx). Never set this in production — see
+// .env.example.
+const DEV_BYPASS = isBrowser && process.env.NEXT_PUBLIC_AUTH_DEV_BYPASS === "1";
+
+// Inert stand-in for `auth` used only in the dev bypass path. Only the
+// `currentUser` surface is touched by app code outside the (skipped)
+// onAuthStateChanged subscription — e.g. `auth.currentUser?.getIdToken()`
+// in hooks/use-generation.ts — so `currentUser: null` is enough to make
+// that a safe no-op instead of a thrown error.
+function createDevBypassAuth(): Auth {
+  return { currentUser: null } as unknown as Auth;
+}
+
+export const firebaseApp: FirebaseApp = isBrowser && !DEV_BYPASS
   ? initFirebaseApp()
   : (undefined as unknown as FirebaseApp);
 
-export const auth: Auth = isBrowser ? getAuth(firebaseApp) : createServerSentinel<Auth>("auth");
+export const auth: Auth = DEV_BYPASS
+  ? createDevBypassAuth()
+  : isBrowser
+    ? getAuth(firebaseApp)
+    : createServerSentinel<Auth>("auth");
 
-export const db: Firestore = isBrowser
+export const db: Firestore = isBrowser && !DEV_BYPASS
   ? getFirestore(firebaseApp)
   : createServerSentinel<Firestore>("db");

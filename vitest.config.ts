@@ -14,7 +14,8 @@ export default defineConfig({
           environment: "node",
           include: ["**/*.test.ts"],
           // lib/quota tests need the Firestore emulator — run them via `pnpm test:quota`.
-          exclude: ["**/node_modules/**", "**/.next/**", "hooks/**", "lib/quota/**"],
+          // e2e/ holds Playwright specs, not vitest tests.
+          exclude: ["**/node_modules/**", "**/.next/**", "hooks/**", "lib/quota/**", "e2e/**"],
         },
       },
       {
@@ -34,7 +35,7 @@ export default defineConfig({
           name: "jsdom",
           environment: "jsdom",
           include: ["**/*.test.tsx", "hooks/**/*.test.{ts,tsx}"],
-          exclude: ["**/node_modules/**", "**/.next/**"],
+          exclude: ["**/node_modules/**", "**/.next/**", "e2e/**"],
         },
       },
     ],
