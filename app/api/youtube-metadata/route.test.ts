@@ -133,4 +133,63 @@ describe("POST /api/youtube-metadata", () => {
     const json = await res.json();
     expect(json.title).toBe("Short Link Test");
   });
+
+  it("rejects evilyoutube.com subdomain bypass", async () => {
+    const res = await POST(makeReq({ url: "https://evilyoutube.com/watch?v=abc123def45" }));
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error.code).toBe("invalid_input");
+    expect(json.error.message).toBe("Invalid YouTube URL.");
+  });
+
+  it("rejects redirect bypass attempts", async () => {
+    const res = await POST(makeReq({ url: "https://evil.com/redirect?u=youtube.com/watch?v=abc123def45" }));
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error.code).toBe("invalid_input");
+  });
+
+  it("rejects youtube.com.evil.com superdomain bypass", async () => {
+    const res = await POST(makeReq({ url: "https://youtube.com.evil.com/watch?v=abc123def45" }));
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error.code).toBe("invalid_input");
+  });
+
+  it("accepts m.youtube.com mobile format", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.includes("oembed")) {
+          return new Response(
+            JSON.stringify({
+              title: "Mobile Test",
+              author_name: "Test Channel",
+              thumbnail_url: "https://i.ytimg.com/vi/abc123def45/hqdefault.jpg",
+            }),
+            { status: 200 }
+          );
+        }
+        return new Response("Not found", { status: 404 });
+      })
+    );
+
+    const res = await POST(makeReq({ url: "https://m.youtube.com/watch?v=abc123def45" }));
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.title).toBe("Mobile Test");
+  });
+
+  it("returns 400 when oEmbed returns 500", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("Server error", { status: 500 }))
+    );
+
+    const res = await POST(makeReq({ url: "https://youtube.com/watch?v=abc123def45" }));
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error.code).toBe("invalid_input");
+    expect(json.error.message).toBe("Video not found.");
+  });
 });

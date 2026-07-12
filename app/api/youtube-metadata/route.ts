@@ -3,26 +3,57 @@ import { z } from "zod";
 import { verifyRequest } from "@/lib/auth/verify-request";
 
 const TIMEOUT_MS = 10_000;
+const ALLOWED_HOSTS = ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"];
+const VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
 
 const bodySchema = z.object({
   url: z.string().min(1).max(500),
 });
 
-// Regex patterns that match common forms of a YouTube URL
-const YT_URL_PATTERNS = [
-  /(?:https?:\/\/)?(?:www\.)?youtube\.com\/watch\?(?:.*&)?v=([A-Za-z0-9_-]{11})/,
-  /(?:https?:\/\/)?(?:www\.)?youtu\.be\/([A-Za-z0-9_-]{11})/,
-  /(?:https?:\/\/)?(?:www\.)?youtube\.com\/shorts\/([A-Za-z0-9_-]{11})/,
-  /(?:https?:\/\/)?(?:www\.)?youtube\.com\/embed\/([A-Za-z0-9_-]{11})/,
-  /(?:https?:\/\/)?(?:m\.)?youtube\.com\/watch\?(?:.*&)?v=([A-Za-z0-9_-]{11})/,
-];
-
 function extractVideoId(url: string): string | null {
   const trimmed = url.trim();
-  for (const pattern of YT_URL_PATTERNS) {
-    const match = trimmed.match(pattern);
-    if (match?.[1]) return match[1];
+
+  // Parse URL with hostname validation
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
   }
+
+  // Validate hostname against allowlist
+  const hostname = parsed.hostname || "";
+  if (!ALLOWED_HOSTS.includes(hostname)) {
+    return null;
+  }
+
+  let videoId: string | null = null;
+
+  // Extract video ID based on hostname and path/search
+  if (hostname === "youtu.be") {
+    // youtu.be/<id>
+    videoId = parsed.pathname.slice(1);
+  } else {
+    // youtube.com variants
+    const pathname = parsed.pathname;
+
+    if (pathname.startsWith("/watch")) {
+      // /watch?v=<id>
+      videoId = parsed.searchParams.get("v");
+    } else if (pathname.startsWith("/shorts/")) {
+      // /shorts/<id>
+      videoId = pathname.slice(8); // Remove "/shorts/"
+    } else if (pathname.startsWith("/embed/")) {
+      // /embed/<id>
+      videoId = pathname.slice(7); // Remove "/embed/"
+    }
+  }
+
+  // Validate video ID format
+  if (videoId && VIDEO_ID_PATTERN.test(videoId)) {
+    return videoId;
+  }
+
   return null;
 }
 
@@ -74,12 +105,8 @@ export async function POST(req: Request) {
       return err("provider_error", "Could not reach YouTube.", 502);
     }
 
-    if (response.status === 404) {
-      return err("invalid_input", "Video not found.", 400);
-    }
-
     if (!response.ok) {
-      return err("provider_error", `YouTube returned HTTP ${response.status}.`, 502);
+      return err("invalid_input", "Video not found.", 400);
     }
 
     let payload: {

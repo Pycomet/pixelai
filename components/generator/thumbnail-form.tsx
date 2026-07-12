@@ -39,15 +39,14 @@ export function ThumbnailForm({
   useEffect(() => {
     if (!prefill) return;
 
-    // Apply prefill values to form fields via requestAnimationFrame to defer updates
-    // This allows React to batch all state updates into a single render cycle
-    requestAnimationFrame(() => {
-      if (prefill.subject) setSubject(prefill.subject);
-      if (prefill.title) setTitle(prefill.title);
-      if (prefill.stylePreset) setStylePreset(prefill.stylePreset);
-      if (prefill.emotionPreset) setEmotionPreset(prefill.emotionPreset);
-      if (prefill.overlayText) setOverlayText(prefill.overlayText);
-    });
+    // Apply prefill values to form fields.
+    // React automatically batches state updates within an effect.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (prefill.subject) setSubject(prefill.subject);
+    if (prefill.title) setTitle(prefill.title);
+    if (prefill.stylePreset) setStylePreset(prefill.stylePreset);
+    if (prefill.emotionPreset) setEmotionPreset(prefill.emotionPreset);
+    if (prefill.overlayText) setOverlayText(prefill.overlayText);
   }, [prefill]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {

@@ -65,7 +65,15 @@ describe("POST /api/infer-from-title", () => {
     expect(json.error.code).toBe("invalid_input");
   });
 
-  it("returns 502 when OPENAI_API_KEY is not set", async () => {
+  it("returns 400 for invalid input even when OPENAI_API_KEY is not set", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "");
+    const res = await POST(makeReq({ title: "ab" }));
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error.code).toBe("invalid_input");
+  });
+
+  it("returns 502 when OPENAI_API_KEY is not set and input is valid", async () => {
     vi.stubEnv("OPENAI_API_KEY", "");
     const res = await POST(makeReq({ title: "Test Video Title" }));
     expect(res.status).toBe(502);

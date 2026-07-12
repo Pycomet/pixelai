@@ -28,10 +28,6 @@ export async function POST(req: Request) {
     return err("invalid_input", "Not found.", 404);
   }
 
-  if (!process.env.OPENAI_API_KEY) {
-    return err("provider_error", "Title inference is not configured.", 502);
-  }
-
   let parsed;
   try {
     parsed = bodySchema.safeParse(await req.json());
@@ -39,6 +35,10 @@ export async function POST(req: Request) {
     return err("invalid_input", "Request body must be JSON.", 400);
   }
   if (!parsed.success) return err("invalid_input", parsed.error.issues[0]?.message ?? "Invalid input.", 400);
+
+  if (!process.env.OPENAI_API_KEY) {
+    return err("provider_error", "Title inference is not configured.", 502);
+  }
 
   const { title } = parsed.data;
 
