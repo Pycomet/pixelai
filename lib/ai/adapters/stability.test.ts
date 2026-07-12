@@ -20,6 +20,8 @@ describe("stability adapter", () => {
       aspectRatio: "16:9",
       size: undefined,
       seed: 42,
+      files: undefined,
+      mask: undefined,
       providerOptions: {},
     });
     expect(result.images).toHaveLength(1);
@@ -35,7 +37,7 @@ describe("stability adapter", () => {
     );
     const model = createStabilityImageModel("sd3.5-large");
     await expect(
-      model.doGenerate({ prompt: "x", n: 1, size: undefined, aspectRatio: "16:9", seed: undefined, providerOptions: {} }),
+      model.doGenerate({ prompt: "x", n: 1, size: undefined, aspectRatio: "16:9", seed: undefined, files: undefined, mask: undefined, providerOptions: {} }),
     ).rejects.toThrow(/stability/i);
   });
 });
