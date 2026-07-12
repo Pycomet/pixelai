@@ -1,30 +1,14 @@
 "use client";
-import { useEffect } from "react";
+import { Button } from "@/components/ui/button";
 
-export default function Error({
-  error,
-  reset,
-}: {
-  error: Error;
-  reset: () => void;
-}) {
-  useEffect(() => {
-    // Log the error to an error reporting service
-    /* eslint-disable no-console */
-    console.error(error);
-  }, [error]);
-
+export default function RouteError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
-    <div>
-      <h2>Something went wrong!</h2>
-      <button
-        onClick={
-          // Attempt to recover by trying to re-render the segment
-          () => reset()
-        }
-      >
-        Try again
-      </button>
-    </div>
+    <main className="mx-auto flex max-w-md flex-col items-center gap-4 p-16 text-center">
+      <h1 className="text-xl font-semibold">Something went wrong</h1>
+      <p className="text-sm text-muted-foreground">
+        An unexpected error occurred{error.digest ? ` (ref ${error.digest})` : ""}. Your generations are safe in History.
+      </p>
+      <Button onClick={reset}>Try again</Button>
+    </main>
   );
 }

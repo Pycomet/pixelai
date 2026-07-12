@@ -1,10 +1,13 @@
-import RegisterComponent from "@/components/forms/register";
-import { PageLayout } from "@/components/layouts/pageLayout";
+import { Suspense } from "react";
+import { RegisterForm } from "@/components/auth/register-form";
+import { Skeleton } from "@/components/ui/skeleton";
 
-export default function RegistrationPage() {
+export default function RegisterPage() {
   return (
-    <PageLayout showNav={false}>
-      <RegisterComponent />
-    </PageLayout>
+    <div className="flex flex-1 items-center justify-center p-8">
+      <Suspense fallback={<Skeleton className="h-96 w-full max-w-sm" />}>
+        <RegisterForm />
+      </Suspense>
+    </div>
   );
 }
