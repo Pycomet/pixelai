@@ -15,14 +15,34 @@ import { auth, db } from "./client";
 export function buildUserDocPayload(
   user: Pick<User, "displayName" | "email" | "photoURL">,
   existing: { plan?: string; quotaUsedToday?: number } | undefined,
-) {
-  return {
+): {
+  displayName: string;
+  email: string;
+  photoURL: string | null;
+  plan?: "free";
+  quotaUsedToday?: number;
+  quotaResetAt?: null;
+  createdAt?: ReturnType<typeof serverTimestamp>;
+} {
+  const profile = {
     displayName: user.displayName ?? "",
     email: user.email ?? "",
     photoURL: user.photoURL ?? null,
-    ...(existing?.plan ? {} : { plan: "free" as const }),
-    ...(existing?.quotaUsedToday !== undefined ? {} : { quotaUsedToday: 0, quotaResetAt: null }),
-    ...(existing ? {} : { createdAt: serverTimestamp() }),
+  };
+
+  if (existing !== undefined) {
+    // firestore.rules only allows owners to update profile fields on an
+    // existing users/{uid} doc (plan/quota are server-managed). Never
+    // include plan/quota keys here, or the whole write gets denied.
+    return profile;
+  }
+
+  return {
+    ...profile,
+    plan: "free" as const,
+    quotaUsedToday: 0,
+    quotaResetAt: null,
+    createdAt: serverTimestamp(),
   };
 }
 

@@ -6,6 +6,7 @@ import { buildPrompt, STYLE_PRESETS, EMOTION_PRESETS } from "@/lib/ai/prompt-bui
 import { classifyError } from "@/lib/api/errors";
 import { verifyRequest } from "@/lib/auth/verify-request";
 import { adminDb } from "@/lib/firebase/admin";
+import { buildGenerationDoc } from "@/lib/ai/generation-doc";
 import { consumeQuota } from "@/lib/quota/consume";
 import { saveGeneratedImage } from "@/lib/storage/blob";
 
@@ -83,18 +84,18 @@ export async function POST(req: Request) {
       bytes: image.uint8Array,
       contentType: image.mediaType ?? "image/png",
     });
-    await genRef.set({
-      uid: authed.uid,
-      prompt,
-      spec,
-      provider: providerKey,
-      modelId,
-      dimensions: dims,
-      blobUrl: url,
-      timingMs,
-      status: "succeeded",
-      createdAt: new Date(),
-    });
+    await genRef.set(
+      buildGenerationDoc({
+        uid: authed.uid,
+        prompt,
+        spec,
+        provider: providerKey,
+        modelId,
+        dimensions: dims,
+        blobUrl: url,
+        timingMs,
+      }),
+    );
 
     return NextResponse.json({ generationId: genRef.id, url, provider: providerKey, modelId, timingMs });
   } catch (e) {

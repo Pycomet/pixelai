@@ -5,19 +5,14 @@ import { collection, query, where, orderBy, limit, onSnapshot, Timestamp } from 
 import { db } from "@/lib/firebase/client";
 import { useAuth } from "@/contexts/auth-context";
 import { PROVIDER_META } from "@/lib/ai/provider-meta";
+import type { GenerationDoc } from "@/lib/ai/generation-doc";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 
-export interface Generation {
+export interface Generation extends Omit<GenerationDoc, "createdAt"> {
   id: string;
-  uid: string;
-  provider: string;
-  subject: string;
-  stylePreset?: string;
-  imageUrl: string;
-  blobUrl?: string;
   createdAt: Timestamp;
 }
 
@@ -93,7 +88,8 @@ export function GenerationGrid() {
     }
   };
 
-  const handleRerun = (subject: string) => {
+  const handleRerun = (subject: string | undefined) => {
+    if (!subject) return;
     router.push(`/dashboard?prompt=${encodeURIComponent(subject)}`);
   };
 
@@ -112,13 +108,15 @@ export function GenerationGrid() {
           ? gen.createdAt.toDate()
           : new Date(gen.createdAt);
         const formattedDate = createdDate.toLocaleDateString();
+        const subject = gen.spec?.subject ?? gen.prompt;
+        const stylePreset = gen.spec?.stylePreset;
 
         return (
           <div key={gen.id} className="border rounded-lg overflow-hidden shadow-sm hover:shadow-md transition-shadow">
             <div className="relative aspect-video bg-muted">
               <Image
-                src={gen.imageUrl}
-                alt={gen.subject}
+                src={gen.blobUrl}
+                alt={subject}
                 fill
                 className="object-cover"
                 sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
@@ -126,20 +124,26 @@ export function GenerationGrid() {
             </div>
             <div className="p-4 space-y-3">
               <div>
-                <p className="text-sm font-medium line-clamp-2">{gen.subject}</p>
+                <p className="text-sm font-medium line-clamp-2">{subject}</p>
                 <div className="flex items-center gap-2 mt-1">
                   <span className="inline-block px-2 py-1 bg-secondary text-secondary-foreground text-xs font-medium rounded">
                     {PROVIDER_META[gen.provider as keyof typeof PROVIDER_META]?.displayName || gen.provider}
                   </span>
+                  {stylePreset && (
+                    <span className="inline-block px-2 py-1 bg-muted text-muted-foreground text-xs font-medium rounded">
+                      {stylePreset}
+                    </span>
+                  )}
                 </div>
               </div>
               <div className="text-xs text-muted-foreground">{formattedDate}</div>
               <div className="flex gap-2 pt-2 border-t">
                 <Button
-                  onClick={() => handleRerun(gen.subject)}
+                  onClick={() => handleRerun(gen.spec?.subject)}
                   variant="outline"
                   size="sm"
                   className="flex-1"
+                  disabled={!gen.spec?.subject}
                 >
                   Re-run
                 </Button>
