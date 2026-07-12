@@ -33,4 +33,12 @@ describe("consumeQuota", () => {
     const r = await consumeQuota("brand-new-uid", 1);
     expect(r).toEqual({ ok: true, remaining: 9 });
   });
+
+  it("clamps negative quotaUsedToday to 0", async () => {
+    await adminDb().doc("users/u1").set({ plan: "free", quotaUsedToday: -1000000, quotaResetAt: null }, { merge: true });
+    const r = await consumeQuota("u1", 1);
+    expect(r).toEqual({ ok: true, remaining: 9 });
+    const snap = await adminDb().doc("users/u1").get();
+    expect(snap.get("quotaUsedToday")).toBe(1);
+  });
 });

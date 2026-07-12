@@ -20,7 +20,7 @@ export async function consumeQuota(
     const resetAtRaw = data.quotaResetAt as Timestamp | Date | null | undefined;
     const resetAt = resetAtRaw instanceof Timestamp ? resetAtRaw.toDate() : resetAtRaw ?? null;
 
-    let used = (data.quotaUsedToday as number) ?? 0;
+    let used = Math.max(0, (data.quotaUsedToday as number) ?? 0);
     // Only wipe usage when a known reset time has passed; a null/missing
     // quotaResetAt just gets a schedule assigned without resetting usage.
     let nextReset = resetAt ?? nextUtcMidnight(now);
