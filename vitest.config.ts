@@ -1,23 +1,30 @@
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
 import path from "node:path";
+import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react()],
+  resolve: { alias: { "@": path.resolve(__dirname, ".") } },
   test: {
-    environment: "node",
-    // `environmentMatchGlobs` was removed in Vitest 4; per-glob environment
-    // overrides now go through `projects`. Keeps the original intent: jsdom
-    // for *.test.tsx and anything under hooks/, node everywhere else.
     projects: [
       {
         extends: true,
         test: {
+          name: "node",
+          environment: "node",
+          include: ["**/*.test.ts"],
+          exclude: ["**/node_modules/**", "**/.next/**", "hooks/**"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "jsdom",
           environment: "jsdom",
-          include: ["**/*.test.tsx", "hooks/**"],
+          include: ["**/*.test.tsx", "hooks/**/*.test.{ts,tsx}"],
+          exclude: ["**/node_modules/**", "**/.next/**"],
         },
       },
     ],
   },
-  resolve: { alias: { "@": path.resolve(__dirname, ".") } },
 });
