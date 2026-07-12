@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run",
+    "test": "vitest run --project node --project jsdom",
+    "test:quota": "firebase emulators:exec --only firestore --project demo-pixelai \"cross-env FIRESTORE_EMULATOR_HOST=127.0.0.1:8181 FIREBASE_PROJECT_ID=demo-pixelai vitest run --project quota\"",
     "test:watch": "vitest"
   },
   "dependencies": {
@@ -45,6 +46,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.0.3",
+    "cross-env": "^10.1.0",
     "eslint": "^9",
     "eslint-config-next": "16.2.10",
     "firebase-tools": "^15.23.0",

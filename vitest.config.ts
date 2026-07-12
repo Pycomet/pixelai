@@ -13,7 +13,19 @@ export default defineConfig({
           name: "node",
           environment: "node",
           include: ["**/*.test.ts"],
-          exclude: ["**/node_modules/**", "**/.next/**", "hooks/**"],
+          // lib/quota tests need the Firestore emulator — run them via `pnpm test:quota`.
+          exclude: ["**/node_modules/**", "**/.next/**", "hooks/**", "lib/quota/**"],
+        },
+      },
+      {
+        // Emulator-backed tests, excluded from the default run (see `test` vs
+        // `test:quota` scripts in package.json).
+        extends: true,
+        test: {
+          name: "quota",
+          environment: "node",
+          include: ["lib/quota/**/*.test.ts"],
+          exclude: ["**/node_modules/**", "**/.next/**"],
         },
       },
       {
