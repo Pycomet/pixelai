@@ -1,34 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { PROVIDERS, PROVIDER_ORDER } from "@/lib/ai/registry";
+import { PROVIDER_META, PROVIDER_ORDER } from "@/lib/ai/provider-meta";
 import type { ProviderKey } from "@/lib/ai/types";
 import { cn } from "@/lib/utils";
 
 export function ProviderSelect({
   value,
   onChange,
+  configured,
 }: {
   value: ProviderKey[];
   onChange: (value: ProviderKey[]) => void;
+  configured: ProviderKey[] | null;
 }) {
-  const [configured, setConfigured] = useState<ProviderKey[] | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/providers")
-      .then((res) => res.json() as Promise<{ providers: ProviderKey[] }>)
-      .then((data) => {
-        if (!cancelled) setConfigured(data.providers);
-      })
-      .catch(() => {
-        if (!cancelled) setConfigured([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   const loading = configured === null;
 
   function toggle(provider: ProviderKey, checked: boolean) {
@@ -38,7 +22,7 @@ export function ProviderSelect({
   return (
     <div className="flex flex-col gap-2" role="group" aria-label="Providers">
       {PROVIDER_ORDER.map((key) => {
-        const entry = PROVIDERS[key];
+        const entry = PROVIDER_META[key];
         const isConfigured = !loading && configured.includes(key);
         const disabled = loading || !isConfigured;
 

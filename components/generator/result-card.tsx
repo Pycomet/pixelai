@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ProviderRunState } from "@/hooks/use-generation";
-import { PROVIDERS } from "@/lib/ai/registry";
+import { PROVIDER_META } from "@/lib/ai/provider-meta";
 import type { ProviderKey } from "@/lib/ai/types";
 import { cn } from "@/lib/utils";
 
@@ -18,7 +18,7 @@ export function ResultCard({
   run: ProviderRunState;
   onRetry: () => void;
 }) {
-  const displayName = PROVIDERS[provider].displayName;
+  const displayName = PROVIDER_META[provider].displayName;
   const [elapsed, setElapsed] = useState(0);
 
   useEffect(() => {

@@ -14,6 +14,7 @@ export function Generator() {
   const prefillSubject = searchParams.get("prompt") ?? "";
 
   const [selectedProviders, setSelectedProviders] = useState<ProviderKey[]>([]);
+  const [configuredProviders, setConfiguredProviders] = useState<ProviderKey[] | null>(null);
   const hasSetDefault = useRef(false);
 
   useEffect(() => {
@@ -21,12 +22,16 @@ export function Generator() {
     fetch("/api/providers")
       .then((res) => res.json() as Promise<{ providers: ProviderKey[] }>)
       .then((data) => {
-        if (cancelled || hasSetDefault.current) return;
+        if (cancelled) return;
+        setConfiguredProviders(data.providers);
+        if (hasSetDefault.current) return;
         hasSetDefault.current = true;
         setSelectedProviders(data.providers.slice(0, 2));
       })
       .catch(() => {
+        if (cancelled) return;
         // No configured providers reachable; leave selection empty for the user to set manually.
+        setConfiguredProviders([]);
       });
     return () => {
       cancelled = true;
@@ -52,7 +57,11 @@ export function Generator() {
 
         <div className="flex flex-col gap-2 border-t pt-4">
           <span className="text-sm font-medium">Providers</span>
-          <ProviderSelect value={selectedProviders} onChange={setSelectedProviders} />
+          <ProviderSelect
+            value={selectedProviders}
+            onChange={setSelectedProviders}
+            configured={configuredProviders}
+          />
         </div>
 
         {hasResults && (
