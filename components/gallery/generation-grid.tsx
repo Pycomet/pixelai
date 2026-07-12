@@ -1,0 +1,145 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { collection, query, where, orderBy, limit, onSnapshot, Timestamp } from "firebase/firestore";
+import { db } from "@/lib/firebase/client";
+import { useAuth } from "@/contexts/auth-context";
+import { PROVIDER_META } from "@/lib/ai/provider-meta";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
+
+export interface Generation {
+  id: string;
+  uid: string;
+  provider: string;
+  subject: string;
+  stylePreset?: string;
+  imageUrl: string;
+  blobUrl?: string;
+  createdAt: Timestamp;
+}
+
+export function GenerationGrid() {
+  const { user } = useAuth();
+  const router = useRouter();
+  const [generations, setGenerations] = useState<Generation[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const q = query(
+      collection(db, "generations"),
+      where("uid", "==", user.uid),
+      orderBy("createdAt", "desc"),
+      limit(50)
+    );
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const data = snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      })) as Generation[];
+      setGenerations(data);
+      setLoading(false);
+    });
+
+    return () => unsubscribe();
+  }, [user]);
+
+  const handleDelete = async (id: string, generation: Generation) => {
+    // Optimistic removal
+    setGenerations((prev) => prev.filter((g) => g.id !== id));
+
+    try {
+      const token = await user?.getIdToken();
+      const res = await fetch(`/api/generations/${id}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (!res.ok) {
+        // Revert optimistic removal on error
+        setGenerations((prev) => [...prev, generation]);
+        toast.error("Failed to delete generation");
+        return;
+      }
+
+      toast.success("Generation deleted");
+    } catch {
+      // Revert optimistic removal on error
+      setGenerations((prev) => [...prev, generation]);
+      toast.error("Failed to delete generation");
+    }
+  };
+
+  const handleRerun = (subject: string) => {
+    router.push(`/dashboard?prompt=${encodeURIComponent(subject)}`);
+  };
+
+  if (loading) {
+    return <div className="text-center py-8">Loading...</div>;
+  }
+
+  if (generations.length === 0) {
+    return <div className="text-center py-8 text-muted-foreground">No generations yet</div>;
+  }
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {generations.map((gen) => {
+        const createdDate = gen.createdAt instanceof Timestamp
+          ? gen.createdAt.toDate()
+          : new Date(gen.createdAt);
+        const formattedDate = createdDate.toLocaleDateString();
+
+        return (
+          <div key={gen.id} className="border rounded-lg overflow-hidden shadow-sm hover:shadow-md transition-shadow">
+            <div className="relative aspect-video bg-muted">
+              <Image
+                src={gen.imageUrl}
+                alt={gen.subject}
+                fill
+                className="object-cover"
+                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+              />
+            </div>
+            <div className="p-4 space-y-3">
+              <div>
+                <p className="text-sm font-medium line-clamp-2">{gen.subject}</p>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className="inline-block px-2 py-1 bg-secondary text-secondary-foreground text-xs font-medium rounded">
+                    {PROVIDER_META[gen.provider as keyof typeof PROVIDER_META]?.displayName || gen.provider}
+                  </span>
+                </div>
+              </div>
+              <div className="text-xs text-muted-foreground">{formattedDate}</div>
+              <div className="flex gap-2 pt-2 border-t">
+                <Button
+                  onClick={() => handleRerun(gen.subject)}
+                  variant="outline"
+                  size="sm"
+                  className="flex-1"
+                >
+                  Re-run
+                </Button>
+                <Button
+                  onClick={() => handleDelete(gen.id, gen)}
+                  variant="destructive"
+                  size="sm"
+                  className="flex-1"
+                >
+                  Delete
+                </Button>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
