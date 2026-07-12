@@ -73,6 +73,29 @@ describe("DELETE /api/generations/[id]", () => {
     expect(vi.mocked(deleteGeneratedImage)).not.toHaveBeenCalled();
   });
 
+  it("returns identical 404 response for missing doc and uid mismatch", async () => {
+    // Get 404 response when doc does not exist
+    mockGetFn = vi.fn(async (): Promise<MockDocSnapshot> => ({ exists: false, get: () => undefined }));
+    const resMissing = await DELETE(makeReq(), { params: Promise.resolve({ id: "gen123" }) });
+    const bodyMissing = await resMissing.json();
+
+    // Reset and get 404 response when uid does not match
+    vi.clearAllMocks();
+    vi.mocked(verifyRequest).mockResolvedValue({ uid: "u1" });
+    mockGetFn = vi.fn(async (): Promise<MockDocSnapshot> => ({
+      exists: true,
+      get: (key: string) => {
+        const data: Record<string, string | undefined> = { uid: "u2", blobUrl: "https://blob.test/img.png" };
+        return data[key];
+      },
+    }));
+    const resMismatch = await DELETE(makeReq(), { params: Promise.resolve({ id: "gen123" }) });
+    const bodyMismatch = await resMismatch.json();
+
+    // Assert responses are deeply equal (anti-leak property)
+    expect(bodyMissing).toEqual(bodyMismatch);
+  });
+
   it("deletes blob then doc and returns 200 on happy path", async () => {
     const res = await DELETE(makeReq(), { params: Promise.resolve({ id: "gen123" }) });
     expect(res.status).toBe(200);
@@ -100,5 +123,17 @@ describe("DELETE /api/generations/[id]", () => {
     expect((await res.json()).ok).toBe(true);
     expect(vi.mocked(deleteGeneratedImage)).not.toHaveBeenCalled();
     expect(mockDeleteFn).toHaveBeenCalled();
+  });
+
+  it("returns 502 with provider_error when deleteGeneratedImage rejects", async () => {
+    vi.mocked(deleteGeneratedImage).mockRejectedValueOnce(new Error("Blob deletion failed"));
+    const res = await DELETE(makeReq(), { params: Promise.resolve({ id: "gen123" }) });
+    expect(res.status).toBe(502);
+    const body = await res.json();
+    expect(body.error.code).toBe("provider_error");
+    expect(body.error.message).toBe("Delete failed. Please try again.");
+    expect(body.error.message).not.toContain("Blob deletion failed");
+    // Verify doc.delete was NOT called due to error
+    expect(mockDeleteFn).not.toHaveBeenCalled();
   });
 });

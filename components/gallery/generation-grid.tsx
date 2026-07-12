@@ -50,11 +50,13 @@ export function GenerationGrid() {
   }, [user]);
 
   const handleDelete = async (id: string, generation: Generation) => {
+    if (!user) return;
+
     // Optimistic removal
     setGenerations((prev) => prev.filter((g) => g.id !== id));
 
     try {
-      const token = await user?.getIdToken();
+      const token = await user.getIdToken();
       const res = await fetch(`/api/generations/${id}`, {
         method: "DELETE",
         headers: {
@@ -63,16 +65,30 @@ export function GenerationGrid() {
       });
 
       if (!res.ok) {
-        // Revert optimistic removal on error
-        setGenerations((prev) => [...prev, generation]);
+        // Revert optimistic removal on error, maintaining createdAt desc order
+        setGenerations((prev) => {
+          const withRestored = [...prev, generation];
+          return withRestored.sort((a, b) => {
+            const aTime = a.createdAt instanceof Timestamp ? a.createdAt.toMillis() : a.createdAt;
+            const bTime = b.createdAt instanceof Timestamp ? b.createdAt.toMillis() : b.createdAt;
+            return bTime - aTime;
+          });
+        });
         toast.error("Failed to delete generation");
         return;
       }
 
       toast.success("Generation deleted");
     } catch {
-      // Revert optimistic removal on error
-      setGenerations((prev) => [...prev, generation]);
+      // Revert optimistic removal on error, maintaining createdAt desc order
+      setGenerations((prev) => {
+        const withRestored = [...prev, generation];
+        return withRestored.sort((a, b) => {
+          const aTime = a.createdAt instanceof Timestamp ? a.createdAt.toMillis() : a.createdAt;
+          const bTime = b.createdAt instanceof Timestamp ? b.createdAt.toMillis() : b.createdAt;
+          return bTime - aTime;
+        });
+      });
       toast.error("Failed to delete generation");
     }
   };
