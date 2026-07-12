@@ -50,18 +50,19 @@ export async function POST(req: Request) {
   const modelId = parsed.data.modelId ?? provider.defaultModel[mode ?? "quality"];
   if (!isModelAllowed(providerKey, modelId)) return err("invalid_input", "Unknown model for this provider.", 400);
 
-  // Quota is consumed only after auth + validation succeed, and before we spend
-  // provider time/cost on generation.
-  const quota = await consumeQuota(authed.uid, 1);
-  if (!quota.ok) {
-    return err("quota_exceeded", `Daily limit reached. Resets at ${quota.resetAt.toISOString()}.`, 429);
-  }
-
-  const { prompt, negativePrompt } = buildPrompt(spec);
-  const dims = provider.dimensionFormat === "size" ? { size: "1792x1024" as const } : { aspectRatio: "16:9" as const };
-  const started = Date.now();
-
   try {
+    // Quota is consumed only after auth + validation succeed, and before we spend
+    // provider time/cost on generation. A thrown error here (or from buildPrompt)
+    // falls through to the catch below and is reported via the same error contract.
+    const quota = await consumeQuota(authed.uid, 1);
+    if (!quota.ok) {
+      return err("quota_exceeded", `Daily limit reached. Resets at ${quota.resetAt.toISOString()}.`, 429);
+    }
+
+    const { prompt, negativePrompt } = buildPrompt(spec);
+    const dims = provider.dimensionFormat === "size" ? { size: "1792x1024" as const } : { aspectRatio: "16:9" as const };
+    const started = Date.now();
+
     const { image } = await generateImage({
       model: provider.createModel(modelId),
       prompt,

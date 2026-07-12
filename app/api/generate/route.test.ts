@@ -66,6 +66,16 @@ describe("POST /api/generate", () => {
     expect(res.status).toBe(504);
   });
 
+  it("returns 502 with a generic provider_error when consumeQuota throws", async () => {
+    vi.mocked(consumeQuota).mockRejectedValue(new Error("firestore transaction contention on users/u1"));
+    const res = await POST(makeReq(validBody));
+    expect(res.status).toBe(502);
+    const json = await res.json();
+    expect(json.error.code).toBe("provider_error");
+    expect(json.error.message).not.toContain("firestore");
+    expect(json.error.message).not.toContain("contention");
+  });
+
   it("mode=performance selects the provider's performance default model", async () => {
     const spy = vi.spyOn(PROVIDERS.replicate, "createModel");
     const res = await POST(makeReq({ ...validBody, mode: "performance" }));
