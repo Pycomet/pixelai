@@ -2,7 +2,7 @@
 
 **Date:** 2026-07-12
 **Status:** Approved by owner (Alfred)
-**Predecessors:** `../../pixelai` (Next 14 + NextUI + Firebase prototype), `../../ai-sdk-image-generator` (AI SDK v4 thumbnail-generator fork of Vercel's template)
+**Predecessors:** this repo's `main` branch (Next 14 + NextUI + Firebase prototype), `../ai-sdk-image-generator` (AI SDK v4 thumbnail-generator fork of Vercel's template)
 
 ## 1. Context and goal
 
@@ -11,7 +11,7 @@ PixelAI is an AI-powered thumbnail generator. Two prior codebases exist:
 - **pixelai** — a working prototype with a dual-provider (Stability AI, HuggingFace) server-side generation pipeline and Firebase Auth, but with unenforced auth (commented-out `AuthWrapper`, unauthenticated public generation API), no persistence of generated images, stubbed pages, an architecturally broken Firebase static-hosting deploy (static export config vs. server API routes), and an abandoned Clerk migration in CI.
 - **ai-sdk-image-generator** — a fork of Vercel's template extended into a YouTube thumbnail generator. Its multi-provider parallel fan-out core (provider registry, per-provider requests, timeout handling, per-provider retry) is the strongest architecture in either repo, but it is a stateless demo (no auth, no rate limiting, no persistence, base64-in-state images) on outdated majors (AI SDK v4, Next 15, Tailwind v3).
 
-**Decision:** build a fresh app, `pixelai-v2`, that adopts the template's engine *design* on current dependency majors and adds the product layers neither repo has.
+**Decision:** rebuild fresh *inside the `pixelai` repository* on the `v2-rebuild` branch — a wholesale replacement (new dependency tree, new app code) rather than an incremental evolution of the old code. The repo, remote, and git history are kept; the old app remains recoverable in history and consultable at `origin/main` while pieces are ported. The rebuild adopts the template's engine *design* on current dependency majors and adds the product layers neither repo has.
 
 **Product scope:** a neutral image-generation engine with the **thumbnail experience as the first product surface**. Future surfaces (general image generation) reuse the engine untouched.
 
