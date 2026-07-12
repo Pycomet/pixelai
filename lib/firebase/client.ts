@@ -26,27 +26,60 @@ function initFirebaseApp(): FirebaseApp {
   });
 }
 
+// Builds a lazy, throwing stand-in for a client-only Firebase service
+// (Auth / Firestore) so an accidental server-side access fails with a clear
+// diagnostic instead of an opaque `TypeError` on `undefined`. Constructing
+// the Proxy itself never throws — only property access does — which keeps
+// module import side-effect-free.
+function createServerSentinel<T extends object>(name: string): T {
+  return new Proxy(
+    {},
+    {
+      get(_target, prop) {
+        // Exceptions kept minimal and commented: `then` is probed when
+        // something checks whether this value is thenable (e.g. an
+        // accidental `await`), and the well-known symbols are probed by
+        // logging/coercion (`console.log`, template literals). Neither
+        // indicates real usage, so we return `undefined` instead of
+        // throwing to avoid false triggers.
+        if (prop === "then" || prop === Symbol.toPrimitive || prop === Symbol.toStringTag) {
+          return undefined;
+        }
+        throw new Error(
+          `Firebase client SDK (${name}) was accessed outside the browser. Use it only inside client components' effects/handlers; for server code use lib/firebase/admin.ts.`,
+        );
+      },
+    },
+  ) as T;
+}
+
 // This module is the *client* Firebase SDK (see admin.ts for the server-side
 // equivalent) — `firebaseApp`/`auth`/`db` are only ever meaningfully used in
-// the browser. We gate real initialization behind `typeof window` rather than
-// a Proxy-based lazy wrapper: Firebase's modular functions perform `instanceof`
-// checks on these values internally (e.g. `doc()` asserts
-// `firestoreInstance instanceof Firestore`), which a `Proxy({} as Firestore, ...)`
-// wrapper would fail, since the proxy's prototype chain doesn't match without
-// a full transparent-proxy implementation. Gating on `typeof window` instead
-// means:
+// the browser. We gate real initialization behind `typeof window` because
+// Firebase's modular functions perform `instanceof` checks on these values
+// internally (e.g. `doc()` asserts `firestoreInstance instanceof Firestore`),
+// so in the browser `auth`/`db` must be genuine, unwrapped SDK instances —
+// no proxy wrapping there. Outside the browser, where nothing should ever
+// legitimately touch `auth`/`db`, we hand back throwing Proxy sentinels
+// instead of `undefined` so an accidental server-side access (e.g.
+// `auth.currentUser` at render time) fails with a clear diagnostic pointing
+// at the mistake, rather than an opaque "Cannot read properties of
+// undefined" TypeError. Net effect:
 //   - `pnpm build` / SSR / vitest all run in Node, where `window` is
 //     undefined, so importing this module is a no-op and never throws even
-//     with zero NEXT_PUBLIC_FIREBASE_* vars set.
+//     with zero NEXT_PUBLIC_FIREBASE_* vars set — the sentinels only throw
+//     on actual property access, not on creation.
 //   - The only place `firebaseApp`/`auth`/`db` are ever real is the browser,
-//     where they are genuine, unwrapped SDK instances (no proxy pitfalls),
-//     and missing env vars throw a clear, complete error immediately.
+//     where they are genuine, unwrapped SDK instances, and missing env vars
+//     throw a clear, complete error immediately.
 const isBrowser = typeof window !== "undefined";
 
 export const firebaseApp: FirebaseApp = isBrowser
   ? initFirebaseApp()
   : (undefined as unknown as FirebaseApp);
 
-export const auth: Auth = isBrowser ? getAuth(firebaseApp) : (undefined as unknown as Auth);
+export const auth: Auth = isBrowser ? getAuth(firebaseApp) : createServerSentinel<Auth>("auth");
 
-export const db: Firestore = isBrowser ? getFirestore(firebaseApp) : (undefined as unknown as Firestore);
+export const db: Firestore = isBrowser
+  ? getFirestore(firebaseApp)
+  : createServerSentinel<Firestore>("db");
