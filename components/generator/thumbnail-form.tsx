@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,10 +22,12 @@ export function ThumbnailForm({
   defaultSubject = "",
   disabled,
   onSubmit,
+  prefill,
 }: {
   defaultSubject?: string;
   disabled?: boolean;
   onSubmit: (spec: GenerationSpec, mode: ModelMode) => void;
+  prefill?: Partial<GenerationSpec>;
 }) {
   const [subject, setSubject] = useState(defaultSubject);
   const [title, setTitle] = useState("");
@@ -33,6 +35,20 @@ export function ThumbnailForm({
   const [emotionPreset, setEmotionPreset] = useState<string>(NO_EMOTION);
   const [overlayText, setOverlayText] = useState("");
   const [mode, setMode] = useState<ModelMode>("performance");
+
+  useEffect(() => {
+    if (!prefill) return;
+
+    // Apply prefill values to form fields via requestAnimationFrame to defer updates
+    // This allows React to batch all state updates into a single render cycle
+    requestAnimationFrame(() => {
+      if (prefill.subject) setSubject(prefill.subject);
+      if (prefill.title) setTitle(prefill.title);
+      if (prefill.stylePreset) setStylePreset(prefill.stylePreset);
+      if (prefill.emotionPreset) setEmotionPreset(prefill.emotionPreset);
+      if (prefill.overlayText) setOverlayText(prefill.overlayText);
+    });
+  }, [prefill]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

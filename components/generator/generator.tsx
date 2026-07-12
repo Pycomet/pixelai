@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ProviderSelect } from "@/components/generator/provider-select";
 import { ResultCard } from "@/components/generator/result-card";
 import { ThumbnailForm } from "@/components/generator/thumbnail-form";
+import { YouTubeImport, type YouTubeImportResult } from "@/components/generator/youtube-import";
 import { useGeneration } from "@/hooks/use-generation";
 import type { GenerationSpec, ModelMode, ProviderKey } from "@/lib/ai/types";
 
@@ -15,15 +16,18 @@ export function Generator() {
 
   const [selectedProviders, setSelectedProviders] = useState<ProviderKey[]>([]);
   const [configuredProviders, setConfiguredProviders] = useState<ProviderKey[] | null>(null);
+  const [featureYtImport, setFeatureYtImport] = useState(false);
+  const [formPrefill, setFormPrefill] = useState<Partial<GenerationSpec> | undefined>();
   const hasSetDefault = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
     fetch("/api/providers")
-      .then((res) => res.json() as Promise<{ providers: ProviderKey[] }>)
+      .then((res) => res.json() as Promise<{ providers: ProviderKey[]; featureYtImport?: boolean }>)
       .then((data) => {
         if (cancelled) return;
         setConfiguredProviders(data.providers);
+        setFeatureYtImport(data.featureYtImport ?? false);
         if (hasSetDefault.current) return;
         hasSetDefault.current = true;
         setSelectedProviders(data.providers.slice(0, 2));
@@ -48,12 +52,28 @@ export function Generator() {
     [generate, isGenerating, selectedProviders],
   );
 
+  const handleYouTubeImport = useCallback((result: YouTubeImportResult) => {
+    setFormPrefill({
+      title: result.title,
+      subject: result.spec?.subject,
+      stylePreset: result.spec?.stylePreset,
+      emotionPreset: result.spec?.emotionPreset,
+      overlayText: result.spec?.overlayText,
+    });
+  }, []);
+
   const hasResults = Object.keys(runs).length > 0;
 
   return (
     <>
       <div className="flex flex-col gap-6">
-        <ThumbnailForm defaultSubject={prefillSubject} disabled={isGenerating} onSubmit={handleSubmit} />
+        {featureYtImport && <YouTubeImport onImport={handleYouTubeImport} />}
+        <ThumbnailForm
+          defaultSubject={prefillSubject}
+          disabled={isGenerating}
+          onSubmit={handleSubmit}
+          prefill={formPrefill}
+        />
 
         <div className="flex flex-col gap-2 border-t pt-4">
           <span className="text-sm font-medium">Providers</span>
